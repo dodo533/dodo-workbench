@@ -1,0 +1,708 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maro</title>
+<style>
+:root{
+  --bg:#fdf1f4; --card:#ffffff; --ink:#4a4044; --sub:#9a8990;
+  --accent:#ee8fb3; --accent2:#f7c6d6; --ok:#6a994e; --warn:#e09f3e;
+  --purple:#b692e8; --line:#f3dde4; --radius:14px;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--ink); line-height:1.5; padding-bottom:80px;}
+header{position:sticky; top:0; z-index:20; background:rgba(253,241,244,.94); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); padding:14px 18px;}
+header .top{max-width:980px; margin:0 auto; display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+header h1{font-size:19px; letter-spacing:.5px;}
+header .sub{font-size:12px; color:var(--sub);}
+.actions{margin-left:auto; display:flex; gap:8px; flex-wrap:wrap;}
+button{font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px; padding:7px 13px; cursor:pointer; transition:.15s;}
+button:hover{border-color:var(--accent); color:var(--accent);}
+button.primary{background:var(--accent); border-color:var(--accent); color:#fff;}
+button.primary:hover{background:#d96f9a;}
+button.danger:hover{border-color:#c0392b; color:#c0392b;}
+button.mini{padding:3px 9px; font-size:12px; border-radius:8px;}
+.wrap{max-width:980px; margin:0 auto; padding:0 18px;}
+.stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:10px; margin:16px 0;}
+.stat{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px 12px;}
+.stat .num{font-size:26px; font-weight:700;}
+.stat .lbl{font-size:12px; color:var(--sub); margin-top:2px;}
+.bar{height:8px; background:#f7e2e9; border-radius:6px; overflow:hidden; margin-top:8px;}
+.bar i{display:block; height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:6px;}
+.tabs{display:flex; gap:6px; margin:8px 0 14px; flex-wrap:wrap;}
+.tabs button{border-radius:20px; padding:6px 16px;}
+.tabs button.on{background:var(--accent); border-color:var(--accent); color:#fff;}
+.card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin-bottom:14px;}
+.card h2{font-size:15px; margin-bottom:10px; display:flex; align-items:center; gap:8px;}
+.lesson{display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:11px; margin-bottom:8px; background:#fffafc;}
+.lesson .info{flex:1; min-width:0;}
+.lesson .nm{font-size:14px; word-break:break-all;}
+.lesson .mt{font-size:12px; color:var(--sub); margin-top:1px;}
+.tag{display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; white-space:nowrap; flex:none;}
+.tag.ongoing{background:#e7f2df; color:#4c7a33;}
+.tag.finished{background:#fde3d0; color:#c05a1a;}
+.tag.wish{background:#efeafc; color:#7458c8;}
+.tag.done{background:#ececec; color:#8a8278;}
+.tag.later{background:#fbe3ec; color:#b0557d;}
+.tag.adv{background:#fdeaea; color:#b34a4a;}
+.empty{color:var(--sub); text-align:center; padding:28px 0; font-size:13px;}
+.course{display:flex; gap:14px; align-items:flex-start; margin-bottom:16px; border:1px solid var(--line); border-radius:var(--radius); padding:12px; background:#fffdfe;}
+.course .cover{width:82px; height:82px; border-radius:12px; background:#fbeff3; flex:none; display:flex; align-items:center; justify-content:center; overflow:hidden; border:1px dashed var(--line); cursor:pointer; position:relative;}
+.course .cover img{width:100%; height:100%; object-fit:cover;}
+.course .cover .ph{font-size:11px; color:var(--sub); text-align:center; padding:4px;}
+.course .meta{flex:1; min-width:0;}
+.course .head{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+.course .head h3{font-size:16px; flex:1; min-width:0;}
+.course .meta .sub{font-size:12px; color:var(--sub); margin:3px 0 6px;}
+.course .tools{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;}
+.lessonlist{margin-top:10px; border-top:1px dashed var(--line); padding-top:8px; max-height:360px; overflow:auto;}
+.lessonrow{display:flex; align-items:center; gap:8px; padding:6px 4px; border-bottom:1px solid #f7e9ee; font-size:13px;}
+.lessonrow .nm{flex:1; min-width:0; word-break:break-all;}
+.lessonrow input[type=checkbox]{width:16px; height:16px; accent-color:var(--accent); flex:none;}
+.lessonrow .t{font-size:11px; color:var(--sub); flex:none;}
+.filter{display:flex; gap:8px; margin-bottom:10px; align-items:center; flex-wrap:wrap;}
+.filter select, .filter input{font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:9px; background:#fff;}
+.muted{font-size:12px; color:var(--sub);}
+footer{position:fixed; bottom:0; left:0; right:0; background:rgba(253,241,244,.95); border-top:1px solid var(--line); padding:10px 18px;}
+footer .inner{max-width:980px; margin:0 auto; display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--sub);}
+.hidden{display:none !important;}
+.weekblock{margin-top:10px; border-left:3px solid var(--accent2); padding-left:10px;}
+.weekhead{font-size:13px; font-weight:700; color:#b0557d; margin-bottom:4px;}
+.calwrap{overflow-x:auto;}
+.cal{display:grid; grid-template-columns:repeat(7,minmax(122px,1fr)); gap:6px; min-width:860px;}
+.cal-head{text-align:center; font-size:12px; color:var(--sub); padding:4px 0; font-weight:600;}
+.cal-cell{min-height:96px; background:#fffdfe; border:1px solid var(--line); border-radius:10px; padding:6px; font-size:12px;}
+.cal-cell.out{opacity:.32;}
+.cal-cell.past{opacity:.5;}
+.cal-cell.today{border-color:var(--accent); background:#fff5f9; box-shadow:0 0 0 1px var(--accent) inset;}
+.cal-date{font-weight:700; margin-bottom:4px; color:var(--ink);}
+.cal-cell.past .cal-date{color:var(--sub);}
+.cal-item{background:#fdeef4; border-radius:8px; padding:5px 6px; margin-top:4px;}
+.ci-course{display:block; font-size:10px; color:#b0557d; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600;}
+.cal-item .tag{font-size:10px; padding:1px 6px; margin-top:2px;}
+.ci-name{display:block; word-break:break-all; margin:3px 0; font-size:11px; color:var(--ink);}
+.ci-btns{display:flex; gap:4px;}
+.ci-btns button{flex:1; padding:2px 4px; font-size:11px;}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div>
+      <h1>Maro</h1>
+      <div class="sub">导入 .ics 课表 → 自动分类 → 自动排课 <span id="syncState" style="margin-left:8px;font-size:11px;">☁ …</span></div>
+    </div>
+    <div class="actions">
+      <label class="primary" style="display:inline-block;padding:7px 13px;border-radius:10px;cursor:pointer;background:var(--accent);color:#fff;">导入 .ics<input type="file" id="fileInput" accept=".ics,text/calendar" multiple class="hidden"></label>
+      <button id="btnExport" title="把全部数据（课程/封面/勾选/排期）备份成文件">导出数据</button>
+      <label style="display:inline-block;padding:7px 13px;border-radius:10px;cursor:pointer;background:#fff;color:#4a4044;border:1px solid #f3dde4;">导入数据<input type="file" id="dataInput" accept=".json" class="hidden"></label>
+      <button id="btnResched" title="把所有未上完的课重新排入未来30天">一键整体重排</button>
+      <button id="btnClear" class="danger">清空数据</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="stats" id="stats"></div>
+
+  <div class="tabs" id="tabs">
+    <button data-tab="today" class="on">今日</button>
+    <button data-tab="week">本周</button>
+    <button data-tab="month">30天排期</button>
+    <button data-tab="courses">课程与进度</button>
+    <button data-tab="schedule">课程课表</button>
+  </div>
+
+  <section id="view-today"></section>
+  <section id="view-week" class="hidden"></section>
+  <section id="view-month" class="hidden"></section>
+  <section id="view-courses" class="hidden"></section>
+  <section id="view-schedule" class="hidden"></section>
+</div>
+
+<footer>
+  <div class="inner">
+    <span>每日课量：<input type="number" id="dailySlots" min="1" max="10" step="1" value="1"> 节</span>
+    <span>每节约 3.5 小时</span>
+    <span class="muted" id="footHint"></span>
+  </div>
+</footer>
+
+<script src="firebase-app.js"></script>
+<script src="firebase-db.js"></script>
+<script>
+'use strict';
+const KEY='artMakeupApp_v1';
+const HORIZON=30;
+const EXPIRE_DAYS=30;
+let db = load();
+let folds = {};
+let foldsSch = {};
+
+/* ---------- Firebase 云同步 ---------- */
+const FB_CONFIG = {
+  apiKey: "AIzaSyAJyE3mKWMYafhBJtw4tF-W0EgxEaufsE4",
+  authDomain: "daijiuwan-sync.firebaseapp.com",
+  databaseURL: "https://daijiuwan-sync-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "daijiuwan-sync",
+  storageBucket: "daijiuwan-sync.firebasestorage.app",
+  messagingSenderId: "480676864801",
+  appId: "1:480676864801:web:f967a244c6befba4a7d460"
+};
+const CLOUD_PATH = 'maro';
+let cloudRef = null, cloudReady = false, pushTimer = null;
+
+function setSync(state){
+  const el = document.getElementById('syncState'); if(!el) return;
+  const map = { connecting: '☁ 连接中…', synced: '☁ 已同步', offline: '☁ 离线（仅本地）' };
+  el.textContent = map[state] || '';
+  el.style.color = state === 'synced' ? '#6a994e' : state === 'offline' ? '#c05a1a' : '#9a8990';
+}
+function pushCloud(){
+  if(!cloudRef) return;
+  try{
+    cloudRef.set(JSON.stringify(db)).then(()=>setSync('synced')).catch(()=>setSync('offline'));
+  }catch(e){ setSync('offline'); }
+}
+function applyRemote(rem){
+  db = rem;
+  updateCats();
+  if(db.lessons.length) schedule();
+  try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){}
+  renderAll();
+  setSync('synced');
+}
+function initCloud(){
+  if(!window.firebase){ setSync('offline'); return; }
+  try{
+    firebase.initializeApp(FB_CONFIG);
+    cloudRef = firebase.database().ref(CLOUD_PATH);
+  }catch(e){ setSync('offline'); return; }
+  setSync('connecting');
+  cloudRef.once('value').then(snap => {
+    const raw = snap.val();
+    let remote = null;
+    if(raw){ try{ remote = JSON.parse(raw); }catch(e){} }
+    const remoteTime = (remote && remote.updatedAt) || 0;
+    const localTime = db.updatedAt || 0;
+    if(remote && remote.lessons && remote.lessons.length && remoteTime >= localTime){
+      cloudReady = true;
+      applyRemote(remote);
+    } else if(db.lessons.length){
+      cloudReady = true;
+      db.updatedAt = Date.now();
+      pushCloud();
+    } else {
+      cloudReady = true;
+      setSync('synced');
+    }
+    cloudRef.on('value', s => {
+      const r = s.val(); if(!r) return;
+      let rem = null; try{ rem = JSON.parse(r); }catch(e){}
+      if(!rem || !rem.lessons) return;
+      if(rem.updatedAt === db.updatedAt) return;
+      applyRemote(rem);
+    });
+  }).catch(() => setSync('offline'));
+}
+
+function defaultDb(){ return {courses:[], lessons:[], settings:{dailySlots:1}}; }
+function load(){
+  try{ const raw=localStorage.getItem(KEY); if(raw){ const d=JSON.parse(raw); if(d && d.lessons) return d; } }catch(e){}
+  return defaultDb();
+}
+function saveLocal(){ try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){ alert('保存失败：数据可能过大（通常是封面图太大）。请换更小的封面图。'); } }
+function save(){
+  db.updatedAt = Date.now();
+  saveLocal();
+  if(cloudRef && cloudReady){
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(pushCloud, 400);
+  }
+}
+function uid(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+/* ---------- 日期 ---------- */
+function pad(n){ return n<10?'0'+n:''+n; }
+function dstr(ms){ const d=new Date(ms); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function todayStr(){ return dstr(Date.now()); }
+function addDays(str,n){ const d=new Date(str+'T00:00:00'); d.setDate(d.getDate()+n); return dstr(d.getTime()); }
+function fmtDate(str){ const d=new Date(str+'T00:00:00'); const wd=['周日','周一','周二','周三','周四','周五','周六'][d.getDay()]; return (d.getMonth()+1)+'月'+d.getDate()+'日 '+wd; }
+function fmtTime(ms){ if(!ms) return ''; const d=new Date(ms); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function fmtMonthDay(str){ const d=new Date(str+'T00:00:00'); return (d.getMonth()+1)+'月'+d.getDate()+'日'; }
+
+/* ---------- .ics 解析 ---------- */
+function parseICS(text){
+  const unfolded = text.replace(/\r\n[ \t]/g,'').replace(/\n[ \t]/g,'');
+  const cal={name:'', events:[]};
+  const cm = unfolded.match(/X-WR-CALNAME:(.*)/i);
+  if(cm) cal.name = cm[1].trim().replace(/\s*·\s*课程表\s*$/,'').trim();
+  const blocks = unfolded.split('BEGIN:VEVENT');
+  for(let i=1;i<blocks.length;i++){
+    const b = blocks[i].split('END:VEVENT')[0];
+    const get = (re)=>{ const m=b.match(re); return m?m[1].trim():null; };
+    const summary = get(/SUMMARY(?:;[^:]*)?:(.*)/);
+    if(!summary) continue;
+    cal.events.push({ uid: get(/UID(?:;[^:]*)?:(.*)/) || ('ev'+i), name:summary, dtStart:parseDT(get(/DTSTART(?:;[^:]*)?:(\S+)/)), dtEnd:parseDT(get(/DTEND(?:;[^:]*)?:(\S+)/)) });
+  }
+  return cal;
+}
+function parseDT(s){
+  if(!s) return null;
+  const m = s.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/);
+  if(!m) return null;
+  return Date.UTC(+m[1], +m[2]-1, +m[3], +m[4], +m[5], +m[6]);
+}
+
+/* ---------- 课程时间范围 & 分类 ---------- */
+function courseRange(courseId){
+  const ls=db.lessons.filter(l=>l.courseId===courseId && l.dtStart);
+  if(!ls.length) return {start:null, end:null};
+  let s=ls[0].dtStart, e=ls[0].dtEnd||ls[0].dtStart;
+  ls.forEach(l=>{ if(l.dtStart<s) s=l.dtStart; const en=l.dtEnd||l.dtStart; if(en>e) e=en; });
+  return {start:s, end:e};
+}
+function courseExpiring(courseId){
+  const r=courseRange(courseId);
+  if(!r.end) return false;
+  return (r.end - Date.now())/86400000 <= EXPIRE_DAYS;
+}
+function computeCat(l){
+  const today=todayStr();
+  if(!l.dtStart) return 'wish';
+  const d=dstr(l.dtStart);
+  if(d < today) return 'finished';   /* 原日期已过 → 要补 */
+  if(d === today) return 'ongoing';   /* 今天是原日期 → 今天要上 */
+  return 'wish';                      /* 未来 → 未上课 */
+}
+function updateCats(){
+  const forceAll={};
+  db.courses.forEach(c=>{ forceAll[c.id]=!!c.makeupAll; });
+  db.lessons.forEach(l=>{
+    if(forceAll[l.courseId]){ l.cat='finished'; return; }
+    l.cat=computeCat(l);
+  });
+}
+const CAT_LABEL={ongoing:'正在上', finished:'要补', wish:'未上课'};
+
+/* ---------- 排课 ---------- */
+function slots(){ const n=parseInt(db.settings.dailySlots,10); return (n>0&&n<=10)?n:1; }
+function isAdv(l){ return /进阶/.test(l.name||''); }
+function splitBasicAdv(name){
+  const s=(name||'').trim();
+  if(/基础/.test(s) && /进阶/.test(s)){
+    const base=s.replace(/进阶/g,'').replace(/[\/·•|、,，_\s]+/g,'').trim();
+    const adv=s.replace(/基础/g,'').replace(/[\/·•|、,，_\s]+/g,'').trim();
+    if(base && adv && base!==adv) return [base, adv];
+  }
+  return [s];
+}
+function roundRobin(items){
+  const groups={};
+  items.forEach(l=>{ (groups[l.courseId]=groups[l.courseId]||[]).push(l); });
+  Object.values(groups).forEach(g=>g.sort((a,b)=>(a.dtEnd||a.dtStart||0)-(b.dtEnd||b.dtStart||0)));
+  const ids=Object.keys(groups);
+  const out=[]; let any=true;
+  while(any){
+    any=false;
+    for(const cid of ids){ if(groups[cid].length){ out.push(groups[cid].shift()); any=true; } }
+  }
+  return out;
+}
+function schedule(){
+  const today=todayStr(), horizon=addDays(today, HORIZON), cap=slots();
+  const undone = db.lessons.filter(l=>!l.done);
+  undone.forEach(l=>l.scheduled=null);
+  const normalDays={};
+  const dayCount={};
+  /* 正常课：固定原日期，不受“每天1节”限制（课表原定几节就排几节） */
+  const normal = undone.filter(l=>l.cat==='wish' || l.cat==='ongoing');
+  for(const l of normal){
+    const day = l.cat==='ongoing' ? today : (l.dtStart?dstr(l.dtStart):today);
+    if(day<=horizon){ l.scheduled=day; normalDays[day]=true; }
+  }
+  /* 补课：每天最多1节，且只填没有正常课的日子 */
+  const makeup = undone.filter(l=>l.cat==='finished');
+  const ordered = roundRobin(makeup.filter(l=>!isAdv(l))).concat(roundRobin(makeup.filter(l=>isAdv(l))));
+  let day=today;
+  for(const l of ordered){
+    while((normalDays[day] || (dayCount[day]||0)>=cap) && day<=horizon) day=addDays(day,1);
+    if(day>horizon){ l.scheduled=null; continue; }
+    l.scheduled=day; dayCount[day]=(dayCount[day]||0)+1;
+  }
+}
+function pendingCount(){ return db.lessons.filter(l=>!l.done && !l.scheduled).length; }
+
+/* ---------- 操作 ---------- */
+function importFiles(fileList){
+  const files=Array.from(fileList);
+  if(!files.length) return;
+  let addedCourse=0, addedLesson=0;
+  Promise.all(files.map(f=>f.text())).then(texts=>{
+    texts.forEach(text=>{
+      const cal=parseICS(text);
+      const cname = cal.name || ('课程'+(db.courses.length+1));
+      let course = db.courses.find(c=>c.name===cname);
+      if(!course){ course={id:uid('c'), name:cname, cover:null, makeupAll:false}; db.courses.push(course); addedCourse++; }
+      cal.events.forEach(ev=>{
+        splitBasicAdv(ev.name).forEach((nm,i)=>{
+          const u = i===0 ? ev.uid : ev.uid+'-adv';
+          if(db.lessons.some(x=>x.uid===u)) return;
+          db.lessons.push({ id:uid('l'), uid:u, courseId:course.id, name:nm, dtStart:ev.dtStart, dtEnd:ev.dtEnd, done:false, doneAt:null, scheduled:null, skipped:0 });
+          addedLesson++;
+        });
+      });
+    });
+    updateCats(); save(); schedule(); renderAll();
+    alert('导入完成：新增课程 '+addedCourse+' 门，课节 '+addedLesson+' 节。\n请到「课程与进度」里给每门课传封面、勾选已上完的课。');
+  });
+}
+function toggleDone(id){
+  const l=db.lessons.find(x=>x.id===id); if(!l) return;
+  l.done=!l.done; l.doneAt=l.done?Date.now():null;
+  if(l.done) l.scheduled=null;
+  save(); schedule(); renderAll();
+}
+function checkIn(id){
+  const l=db.lessons.find(x=>x.id===id); if(!l) return;
+  l.done=true; l.doneAt=Date.now(); l.scheduled=null;
+  save(); renderAll();
+}
+function postpone(id){
+  const l=db.lessons.find(x=>x.id===id); if(!l) return;
+  if(!confirm('确定把「'+l.name+'」顺延到后面的空档吗？')) return;
+  const from = (l.scheduled && l.scheduled>=todayStr()) ? l.scheduled : todayStr();
+  let day=addDays(from,1), horizon=addDays(todayStr(), HORIZON), cap=slots();
+  while(day<=horizon){
+    const count=db.lessons.filter(x=>!x.done && x.scheduled===day).length;
+    if(count<cap){ l.scheduled=day; l.skipped=(l.skipped||0)+1; save(); renderAll(); return; }
+    day=addDays(day,1);
+  }
+  l.scheduled=null; l.skipped=(l.skipped||0)+1; save(); renderAll();
+}
+function toggleMakeupAll(courseId){
+  const c=db.courses.find(x=>x.id===courseId); if(!c) return;
+  c.makeupAll=!c.makeupAll;
+  save(); updateCats(); schedule(); renderAll();
+}
+function loadH2C(cb){
+  if(window.html2canvas){ cb(); return; }
+  const s=document.createElement('script');
+  s.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+  s.onload=cb; s.onerror=()=>alert('截图组件加载失败，请检查网络后重试');
+  document.head.appendChild(s);
+}
+function exportCal(elId){
+  loadH2C(()=>{
+    const el=document.getElementById(elId);
+    const target=(el?el.querySelector('.calwrap'):null)||el;
+    if(!target){ alert('没有可导出的排表'); return; }
+    html2canvas(target,{backgroundColor:'#fdf1f4',scale:2}).then(canvas=>{
+      const name=(elId==='view-week'?'本周课表':'30天排期')+'_'+todayStr()+'.png';
+      const a=document.createElement('a'); a.download=name; a.href=canvas.toDataURL('image/png'); a.click();
+    }).catch(()=>alert('导出失败，请重试'));
+  });
+}
+function fullReschedule(){
+  if(!db.lessons.length){ alert('还没有课程，先导入 .ics'); return; }
+  updateCats(); schedule(); save(); renderAll();
+  alert('已一键整体重排：未上课的留在原日期，要补的按课程穿插填入空档，每天最多 1 节。');
+}
+function exportData(){
+  if(!db.courses.length && !db.lessons.length){ alert('没有数据可导出'); return; }
+  const blob=new Blob([JSON.stringify(db,null,2)], {type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='Maro备份_'+todayStr()+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+function importData(fileList){
+  const f=fileList[0]; if(!f) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const d=JSON.parse(reader.result);
+      if(!d || !Array.isArray(d.courses) || !Array.isArray(d.lessons)) throw new Error('bad');
+      if(!confirm('导入将覆盖当前全部数据（当前 '+db.courses.length+' 门课 / '+db.lessons.length+' 节）。确定吗？')) return;
+      db=d;
+      if(!db.settings) db.settings={dailySlots:1};
+      updateCats(); save(); schedule(); renderAll();
+      alert('导入成功：已恢复 '+db.courses.length+' 门课 / '+db.lessons.length+' 节。');
+    }catch(e){ alert('导入失败：文件格式不正确'); }
+  };
+  reader.readAsText(f);
+}
+function uploadCover(courseId, file){
+  if(!file) return;
+  const course=db.courses.find(c=>c.id===courseId); if(!course) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    const img=new Image();
+    img.onload=()=>{
+      const max=400, scale=Math.min(1, max/Math.max(img.width,img.height));
+      const cv=document.createElement('canvas'); cv.width=Math.round(img.width*scale); cv.height=Math.round(img.height*scale);
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      course.cover=cv.toDataURL('image/jpeg',0.82);
+      save(); renderAll();
+    };
+    img.onerror=()=>{ course.cover=reader.result; save(); renderAll(); };
+    img.src=reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+function removeCourse(courseId){
+  const course=db.courses.find(c=>c.id===courseId); if(!course) return;
+  const n=db.lessons.filter(l=>l.courseId===courseId).length;
+  if(!confirm('删除课程「'+course.name+'」及其 '+n+' 节课？此操作不可恢复。')) return;
+  db.lessons=db.lessons.filter(l=>l.courseId!==courseId);
+  db.courses=db.courses.filter(c=>c.id!==courseId);
+  save(); schedule(); renderAll();
+}
+function clearAll(){
+  if(!confirm('确定清空全部数据？所有课程、课节、封面、排期都会被删除。')) return;
+  db=defaultDb(); save(); renderAll();
+}
+
+/* ---------- 渲染 ---------- */
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function tag(cat){ return '<span class="tag '+cat+'">'+CAT_LABEL[cat]+'</span>'; }
+function courseName(l){ return (db.courses.find(c=>c.id===l.courseId)||{}).name||''; }
+function coverOf(l){ return (db.courses.find(c=>c.id===l.courseId)||{}).cover; }
+
+function renderStats(){
+  const total=db.lessons.length;
+  const done=db.lessons.filter(l=>l.done).length;
+  const makeup=db.lessons.filter(l=>!l.done && l.cat==='finished').length;
+  const wish=db.lessons.filter(l=>!l.done && l.cat==='wish').length;
+  const pct=total?Math.round(done/total*100):0;
+  document.getElementById('stats').innerHTML =
+    '<div class="stat"><div class="num">'+total+'</div><div class="lbl">总课节</div></div>'+
+    '<div class="stat"><div class="num" style="color:#6a994e">'+done+'</div><div class="lbl">已上完</div></div>'+
+    '<div class="stat"><div class="num" style="color:#c05a1a">'+makeup+'</div><div class="lbl">要补</div></div>'+
+    '<div class="stat"><div class="num" style="color:#7458c8">'+wish+'</div><div class="lbl">未上课</div></div>'+
+    '<div class="stat"><div class="num">'+pct+'%</div><div class="lbl">总完成率</div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
+}
+function lessonHtml(l){
+  const cover=coverOf(l);
+  const timeTxt = l.dtStart ? (' 原课 '+fmtDate(dstr(l.dtStart))+' '+fmtTime(l.dtStart)) : '';
+  const advTag = isAdv(l) ? '<span class="tag adv">进阶</span>' : '';
+  return '<div class="lesson">'+
+    (cover?'<img src="'+cover+'" style="width:44px;height:44px;border-radius:9px;object-fit:cover;flex:none;">':'')+
+    '<div class="info"><div class="nm">'+esc(l.name)+'</div><div class="mt">'+esc(courseName(l))+timeTxt+'</div></div>'+
+    advTag+tag(l.cat)+
+    '<button class="mini primary" onclick="checkIn(\''+l.id+'\')">打卡</button>'+
+    '<button class="mini" onclick="postpone(\''+l.id+'\')">顺延</button>'+
+    '</div>';
+}
+function renderToday(){
+  const today=todayStr();
+  const list=db.lessons.filter(l=>!l.done && l.scheduled===today);
+  let html='<div class="card"><h2>📌 今日任务（'+fmtDate(today)+'）</h2>';
+  if(!list.length) html+='<div class="empty">今天没有安排<br>可以休息，或去「课程与进度」手动挑一节补。</div>';
+  else html+=list.map(lessonHtml).join('');
+  html+='</div>';
+  document.getElementById('view-today').innerHTML=html;
+}
+function renderCalendar(start, days, elId, title){
+  const today=todayStr();
+  const end=addDays(start, days);
+  const first=new Date(start+'T00:00:00');
+  const dow=(first.getDay()+6)%7;
+  const gridStart=addDays(start, -dow);
+  const totalCells=Math.ceil((dow+days)/7)*7;
+  let html='<div class="card"><h2>'+title+' <button class="mini" style="margin-left:auto" onclick="exportCal(\''+elId+'\')">导出图片</button></h2><div class="calwrap"><div class="cal">';
+  ['周一','周二','周三','周四','周五','周六','周日'].forEach(d=>{ html+='<div class="cal-head">'+d+'</div>'; });
+  for(let i=0;i<totalCells;i++){
+    const d=addDays(gridStart,i);
+    const inRange = d>=start && d<end;
+    const isPast = d<today;
+    const list=db.lessons.filter(l=>!l.done && l.scheduled===d).sort((a,b)=>(a.dtStart||0)-(b.dtStart||0));
+    let cls='cal-cell'+(inRange?'':(isPast?' past':' out'))+(d===today?' today':'');
+    let cell='<div class="'+cls+'"><div class="cal-date">'+(new Date(d+'T00:00:00').getDate())+'</div>';
+    list.forEach(l=>{
+      const t=l.dtStart?fmtTime(l.dtStart):'';
+      cell+='<div class="cal-item">'+
+        '<span class="ci-course">'+esc(courseName(l))+'</span>'+
+        tag(l.cat)+(isAdv(l)?'<span class="tag adv">进阶</span>':'')+
+        '<span class="ci-name">'+(t?'<b style="color:#c05a1a">'+t+'</b> ':'')+esc(l.name)+'</span>'+
+        '<div class="ci-btns"><button class="mini" onclick="checkIn(\''+l.id+'\')">✓打卡</button>'+
+        '<button class="mini" onclick="postpone(\''+l.id+'\')">↷</button></div></div>';
+    });
+    cell+='</div>';
+    html+=cell;
+  }
+  html+='</div></div></div>';
+  document.getElementById(elId).innerHTML=html;
+}
+function mondayOf(today){
+  const d=new Date(today+'T00:00:00');
+  const dow=(d.getDay()+6)%7;
+  return addDays(today, -dow);
+}
+function renderWeek(){ renderCalendar(mondayOf(todayStr()), 7, 'view-week', '🗓 本周课表（周一~周日）'); }
+function renderMonth(){ renderCalendar(todayStr(), HORIZON, 'view-month', '🗓 30 天排期（日历）'); }
+
+function renderSchedule(){
+  const sy=window.scrollY;
+  const exp={};
+  db.courses.forEach(c=>{ exp[c.id]=courseExpiring(c.id); });
+  const active=db.courses.filter(c=>!exp[c.id]);
+  if(!active.length){
+    document.getElementById('view-schedule').innerHTML='<div class="card"><h2>📅 课程课表</h2><div class="empty">暂无进行中或未来的课程（已完结/快结束的课不显示）。</div></div>';
+    window.scrollTo(0, sy);
+    return;
+  }
+  active.sort((a,b)=>(courseRange(a.id).start||0)-(courseRange(b.id).start||0));
+  let html='<div class="card"><h2>📅 课程课表</h2><p class="muted" style="margin-bottom:8px;">按周展示每门课从开课到结课的安排（已完结的不显示）</p></div>';
+  active.forEach(c=>{
+    const r=courseRange(c.id);
+    const ls=db.lessons.filter(l=>l.courseId===c.id && l.dtStart).sort((a,b)=>a.dtStart-b.dtStart);
+    if(!ls.length) return;
+    const startMon=mondayOf(dstr(r.start));
+    const weeks={};
+    ls.forEach(l=>{
+      const d=dstr(l.dtStart);
+      const wIdx=Math.floor((new Date(d+'T00:00:00')-new Date(startMon+'T00:00:00'))/(7*86400000));
+      (weeks[wIdx]=weeks[wIdx]||[]).push(l);
+    });
+    const folded=!!foldsSch[c.id];
+    html+='<div class="card"><div class="head"><h3>'+esc(c.name)+'</h3>'+
+      '<button class="mini" onclick="toggleFoldSch(\''+c.id+'\')">'+(folded?'▸ 展开':'▾ 收纳')+'</button></div>';
+    html+='<div class="course-body'+(folded?' hidden':'')+'">';
+    html+='<div class="sub">开课 '+fmtMonthDay(dstr(r.start))+' · 结课 '+fmtMonthDay(dstr(r.end))+' · 共 '+ls.length+' 节</div>';
+    Object.keys(weeks).map(Number).sort((a,b)=>a-b).forEach(wIdx=>{
+      const items=weeks[wIdx];
+      const weekStart=addDays(startMon, wIdx*7);
+      const weekEnd=addDays(weekStart,6);
+      html+='<div class="weekblock"><div class="weekhead">第 '+(wIdx+1)+' 周 · '+fmtMonthDay(weekStart)+' ~ '+fmtMonthDay(weekEnd)+'</div>';
+      items.forEach(l=>{
+        const st=l.done?'<span class="tag done">已上完</span>':tag(l.cat);
+        html+='<div class="lessonrow"><span class="t">'+fmtDate(dstr(l.dtStart))+'</span><span class="nm">'+esc(l.name)+'</span>'+st+'</div>';
+      });
+      html+='</div>';
+    });
+    html+='</div></div>';
+  });
+  document.getElementById('view-schedule').innerHTML=html;
+  window.scrollTo(0, sy);
+}
+function toggleFoldSch(courseId){ foldsSch[courseId]=!foldsSch[courseId]; renderSchedule(); }function renderCourses(){
+  const sy=window.scrollY;
+  const listScrolls={};
+  document.querySelectorAll('.lessonlist').forEach(el=>{ listScrolls[el.id]=el.scrollTop; });
+  const prevSel=document.getElementById('fCat');
+  const fCat=prevSel?prevSel.value:'';
+  let html='<div class="card"><h2>📚 课程与进度</h2>';
+  html+='<div class="filter"><select id="fCat" onchange="renderCourses()"><option value="">全部状态</option><option>未上完</option><option>已上完</option><option>待排</option></select>'+
+        '<span class="muted">导入后：先传封面 → 勾选已上完的课（勾掉的不进排课）</span></div>';
+  if(!db.courses.length){
+    html+='<div class="empty">还没有课程。点右上角「导入 .ics」开始。</div>';
+  }else{
+    db.courses.forEach(c=>{
+      const ls=db.lessons.filter(l=>l.courseId===c.id);
+      const done=ls.filter(l=>l.done).length;
+      const pct=ls.length?Math.round(done/ls.length*100):0;
+      const folded=folds[c.id];
+      html+='<div class="course">'+
+        '<div class="cover" onclick="document.getElementById(\'cv-'+c.id+'\').click()">'+(c.cover?'<img src="'+c.cover+'">':'<div class="ph">上传封面</div>')+
+        '<input type="file" accept="image/*" id="cv-'+c.id+'" class="hidden" onchange="uploadCover(\''+c.id+'\',this.files[0])"></div>'+
+        '<div class="meta">'+
+        '<div class="head"><h3>'+esc(c.name)+'</h3>'+
+        '<button class="mini" onclick="toggleFold(\''+c.id+'\')">'+(folded?'▸ 展开':'▾ 收纳')+'</button></div>'+
+        '<div class="sub">'+ls.length+' 节 · 已上完 '+done+' · 完成率 '+pct+'%'+(c.makeupAll?' · <b style="color:#c05a1a">要补模式</b>':'')+'</div>'+
+        '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
+        '<div class="course-body'+(folded?' hidden':'')+'">'+
+        '<div class="tools">'+
+        '<button class="mini" onclick="toggleMakeupAll(\''+c.id+'\')">'+(c.makeupAll?'恢复按课表':'整门设为要补')+'</button>'+
+        '<button class="mini" onclick="document.getElementById(\'cv-'+c.id+'\').click()">换封面</button>'+
+        '<button class="mini" onclick="markAll(\''+c.id+'\',true)">全部标为已上完</button>'+
+        '<button class="mini" onclick="markAll(\''+c.id+'\',false)">全部标为未上</button>'+
+        '<button class="mini danger" onclick="removeCourse(\''+c.id+'\')">删除本课程</button></div>'+
+        '<div class="lessonlist" id="ll-'+c.id+'">'+
+        ls.slice().sort((a,b)=>(a.dtStart||0)-(b.dtStart||0)).map(l=>{
+          if(fCat==='未上完' && l.done) return '';
+          if(fCat==='已上完' && !l.done) return '';
+          if(fCat==='待排' && (l.done || l.scheduled)) return '';
+          const st = l.done ? '<span class="tag done">已上完</span>' : (l.scheduled? tag(l.cat) : '<span class="tag later">待排</span>');
+          const advTag = isAdv(l) ? '<span class="tag adv">进阶</span>' : '';
+          return '<div class="lessonrow">'+
+            '<input type="checkbox" '+(l.done?'checked':'')+' onchange="toggleDone(\''+l.id+'\')">'+
+            '<span class="nm">'+esc(l.name)+'</span>'+
+            '<span class="t">'+(l.dtStart?fmtDate(dstr(l.dtStart)):'')+'</span>'+
+            advTag+st+
+            '</div>';
+        }).join('')+
+        '</div></div>'+
+        '</div></div>';
+    });
+  }
+  html+='</div>';
+  document.getElementById('view-courses').innerHTML=html;
+  const sel=document.getElementById('fCat');
+  if(sel) sel.value=fCat;
+  Object.keys(listScrolls).forEach(id=>{ const el=document.getElementById(id); if(el) el.scrollTop=listScrolls[id]; });
+  window.scrollTo(0, sy);
+}
+function markAll(courseId, done){
+  db.lessons.forEach(l=>{ if(l.courseId===courseId){ l.done=done; l.doneAt=done?Date.now():null; if(done) l.scheduled=null; } });
+  save(); schedule(); renderAll();
+}
+function toggleFold(courseId){ folds[courseId]=!folds[courseId]; renderCourses(); }
+
+/* ---------- 视图 ---------- */
+function switchTab(tab){
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
+  ['today','week','month','courses','schedule'].forEach(v=>document.getElementById('view-'+v).classList.toggle('hidden', v!==tab));
+}
+function renderAll(){
+  const sy=window.scrollY;
+  renderStats(); renderToday(); renderWeek(); renderMonth(); renderCourses(); renderSchedule();
+  const pc=pendingCount();
+  document.getElementById('footHint').textContent = db.lessons.length? ('待排区剩余 '+pc+' 节（30天外，随滚动继续排）') : '';
+  document.getElementById('dailySlots').value=slots();
+  window.scrollTo(0, sy);
+}
+
+/* ---------- 事件 ---------- */
+document.getElementById('fileInput').addEventListener('change', e=>{ importFiles(e.target.files); e.target.value=''; });
+document.getElementById('dataInput').addEventListener('change', e=>{ importData(e.target.files); e.target.value=''; });
+document.getElementById('btnExport').addEventListener('click', exportData);
+document.getElementById('btnResched').addEventListener('click', fullReschedule);
+document.getElementById('btnClear').addEventListener('click', clearAll);
+document.getElementById('dailySlots').addEventListener('change', e=>{
+  const n=parseInt(e.target.value,10);
+  db.settings.dailySlots=(n>0&&n<=10)?n:1;
+  save(); schedule(); renderAll();
+});
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click', ()=>switchTab(b.dataset.tab)));
+
+/* ---------- 初始化 ---------- */
+/* 把已导入的“基础/进阶”合并课节拆成两条（基础、进阶各一条） */
+(function(){
+  const add=[], remove=[];
+  db.lessons.forEach(l=>{
+    const names=splitBasicAdv(l.name);
+    if(names.length===2){
+      remove.push(l.id);
+      add.push(Object.assign({}, l, { id:l.id, uid:l.uid, name:names[0] }));
+      add.push(Object.assign({}, l, { id:uid('l'), uid:l.uid+'-adv', name:names[1], done:false, doneAt:null, scheduled:null, skipped:0 }));
+    }
+  });
+  if(remove.length){
+    db.lessons=db.lessons.filter(l=>remove.indexOf(l.id)<0);
+    db.lessons=db.lessons.concat(add);
+  }
+})();
+db.courses.forEach(c=>{
+  if(/人体系统课/.test(c.name||'')){ c.makeupAll=true; }
+});
+updateCats();
+if(db.lessons.length) schedule();
+saveLocal();
+renderAll();
+initCloud();
+</script>
+</body>
+</html>
