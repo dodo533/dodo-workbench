@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maro</title>
+<title>Maroplan</title>
 <style>
 :root{
   --bg:#fdf1f4; --card:#ffffff; --ink:#4a4044; --sub:#9a8990;
@@ -69,6 +69,16 @@ footer .inner{max-width:980px; margin:0 auto; display:flex; gap:10px; align-item
 .hidden{display:none !important;}
 .weekblock{margin-top:10px; border-left:3px solid var(--accent2); padding-left:10px;}
 .weekhead{font-size:13px; font-weight:700; color:#b0557d; margin-bottom:4px;}
+.ck-grid{display:grid; grid-template-columns:repeat(10,1fr); gap:6px;}
+.ck-cell{height:40px; border-radius:8px; background:#f3f0f0; color:#b0a8a8; display:flex; align-items:center; justify-content:center; font-size:12px;}
+.ck-cell.done{background:#6a994e; color:#fff; font-weight:700;}
+.ck-cell.today{box-shadow:0 0 0 2px var(--accent) inset;}
+.ck-sum{font-size:13px; color:var(--sub); margin-top:10px;}
+.dayslot-row{display:flex; align-items:center; gap:6px; font-size:13px; color:var(--sub); margin-bottom:10px; flex-wrap:wrap;}
+.cs-row{display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid #f7e9ee; font-size:13px;}
+.cs-row:last-child{border-bottom:none;}
+.cs-name{min-width:0; word-break:break-all;}
+.cs-num{flex:none; color:var(--sub);}
 .calwrap{overflow-x:auto;}
 .cal{display:grid; grid-template-columns:repeat(7,minmax(122px,1fr)); gap:6px; min-width:860px;}
 .cal-head{text-align:center; font-size:12px; color:var(--sub); padding:4px 0; font-weight:600;}
@@ -90,7 +100,7 @@ footer .inner{max-width:980px; margin:0 auto; display:flex; gap:10px; align-item
 <header>
   <div class="top">
     <div>
-      <h1>Maro</h1>
+      <h1>Maroplan</h1>
       <div class="sub">导入 .ics 课表 → 自动分类 → 自动排课 <span id="syncState" style="margin-left:8px;font-size:11px;">☁ …</span></div>
     </div>
     <div class="actions">
@@ -230,6 +240,21 @@ function todayStr(){ return dstr(Date.now()); }
 function addDays(str,n){ const d=new Date(str+'T00:00:00'); d.setDate(d.getDate()+n); return dstr(d.getTime()); }
 function fmtDate(str){ const d=new Date(str+'T00:00:00'); const wd=['周日','周一','周二','周三','周四','周五','周六'][d.getDay()]; return (d.getMonth()+1)+'月'+d.getDate()+'日 '+wd; }
 function fmtTime(ms){ if(!ms) return ''; const d=new Date(ms); return pad(d.getHours())+':'+pad(d.getMinutes()); }
+function planPeriod(){
+  const base = (db && db.planBase) ? db.planBase : '2026-12-25';
+  const today = todayStr();
+  const diff = Math.round((new Date(today+'T00:00:00') - new Date(base+'T00:00:00')) / 86400000);
+  const idx = Math.max(0, Math.floor(diff / 30));
+  const start = addDays(base, idx*30);
+  const end = addDays(start, 29);
+  return {start, end, idx, base};
+}
+function prevPeriod(p){
+  if(p.idx < 1) return null;
+  const start = addDays(p.start, -30);
+  const end = addDays(start, 29);
+  return {start, end, idx:p.idx-1, base:p.base};
+}
 function fmtMonthDay(str){ const d=new Date(str+'T00:00:00'); return (d.getMonth()+1)+'月'+d.getDate()+'日'; }
 
 /* ---------- .ics 解析 ---------- */
@@ -311,28 +336,40 @@ function roundRobin(items){
   return out;
 }
 function schedule(){
-  const today=todayStr(), horizon=addDays(today, HORIZON), cap=slots();
+  const today=todayStr(), period=planPeriod(), horizon=period.end, cap=slots();
+  const daySlots = db.daySlots || {};
+  const capFor = d => (daySlots[d] && daySlots[d] >= 1) ? daySlots[d] : cap;
   const undone = db.lessons.filter(l=>!l.done);
   undone.forEach(l=>l.scheduled=null);
-  const normalDays={};
   const dayCount={};
-  /* 正常课：固定原日期，不受“每天1节”限制（课表原定几节就排几节） */
+  /* 正常课：固定原日期，课表原定几节就排几节 */
   const normal = undone.filter(l=>l.cat==='wish' || l.cat==='ongoing');
   for(const l of normal){
     const day = l.cat==='ongoing' ? today : (l.dtStart?dstr(l.dtStart):today);
-    if(day<=horizon){ l.scheduled=day; normalDays[day]=true; }
+    if(day<=horizon){ l.scheduled=day; dayCount[day]=(dayCount[day]||0)+1; }
   }
-  /* 补课：每天最多1节，且只填没有正常课的日子 */
+  /* 补课：按当天容量填空（默认1节；某天单独设了课量就用那个数） */
   const makeup = undone.filter(l=>l.cat==='finished');
   const ordered = roundRobin(makeup.filter(l=>!isAdv(l))).concat(roundRobin(makeup.filter(l=>isAdv(l))));
   let day=today;
   for(const l of ordered){
-    while((normalDays[day] || (dayCount[day]||0)>=cap) && day<=horizon) day=addDays(day,1);
+    while(dayCount[day] >= capFor(day) && day<=horizon) day=addDays(day,1);
     if(day>horizon){ l.scheduled=null; continue; }
     l.scheduled=day; dayCount[day]=(dayCount[day]||0)+1;
   }
 }
 function pendingCount(){ return db.lessons.filter(l=>!l.done && !l.scheduled).length; }
+function setDaySlots(day, n){
+  if(!db.daySlots) db.daySlots={};
+  if(n >= 1 && n <= 10 && n !== slots()) db.daySlots[day]=n; else delete db.daySlots[day];
+  save(); schedule(); renderAll();
+}
+function chgDaySlots(delta){
+  const today=todayStr();
+  const cur=(db.daySlots && db.daySlots[today]) ? db.daySlots[today] : slots();
+  let n=cur+delta; if(n<1) n=1; if(n>10) n=10;
+  setDaySlots(today, n);
+}
 
 /* ---------- 操作 ---------- */
 function importFiles(fileList){
@@ -517,10 +554,13 @@ function renderCalendar(start, days, elId, title){
   for(let i=0;i<totalCells;i++){
     const d=addDays(gridStart,i);
     const inRange = d>=start && d<end;
+    if(!inRange){ html+='<div class="cal-cell out"></div>'; continue; }
     const isPast = d<today;
     const list=db.lessons.filter(l=>!l.done && l.scheduled===d).sort((a,b)=>(a.dtStart||0)-(b.dtStart||0));
-    let cls='cal-cell'+(inRange?'':(isPast?' past':' out'))+(d===today?' today':'');
-    let cell='<div class="'+cls+'"><div class="cal-date">'+(new Date(d+'T00:00:00').getDate())+'</div>';
+    let cls='cal-cell'+(isPast?' past':'')+(d===today?' today':'');
+    const dd=new Date(d+'T00:00:00');
+    const dateLabel = dd.getDate()===1 ? (dd.getMonth()+1)+'月1日' : ''+dd.getDate();
+    let cell='<div class="'+cls+'"><div class="cal-date">'+dateLabel+'</div>';
     list.forEach(l=>{
       const t=l.dtStart?fmtTime(l.dtStart):'';
       cell+='<div class="cal-item">'+
@@ -542,7 +582,42 @@ function mondayOf(today){
   return addDays(today, -dow);
 }
 function renderWeek(){ renderCalendar(mondayOf(todayStr()), 7, 'view-week', '🗓 本周课表（周一~周日）'); }
-function renderMonth(){ renderCalendar(todayStr(), HORIZON, 'view-month', '🗓 30 天排期（日历）'); }
+function checkinGridHtml(p){
+  const today=todayStr();
+  const doneDays={};
+  db.lessons.forEach(l=>{ if(l.done && l.doneAt){ const d=dstr(l.doneAt); doneDays[d]=(doneDays[d]||0)+1; } });
+  let cells='', count=0, total=0;
+  for(let i=0;i<30;i++){
+    const d=addDays(p.start,i);
+    const n=doneDays[d]||0;
+    if(n>0){ count++; total+=n; }
+    const dd=new Date(d+'T00:00:00');
+    const label=dd.getDate()===1 ? (dd.getMonth()+1)+'月1日' : ''+dd.getDate();
+    cells+='<div class="ck-cell'+(n>0?' done':'')+(d===today?' today':'')+'" title="'+d+' 打卡 '+n+' 节">'+label+'</div>';
+  }
+  return '<div class="card"><h2>✅ 30 天打卡情况（'+fmtMonthDay(p.start)+' ~ '+fmtMonthDay(p.end)+'）</h2>'+
+    '<div class="ck-grid">'+cells+'</div>'+
+    '<div class="ck-sum">已打卡 <b style="color:#6a994e">'+count+'</b> 天 / 30 天 · 共完成 '+total+' 节</div></div>';
+}
+function courseSummaryHtml(prev){
+  let html='<div class="card"><h2>📊 上期每门课总结（'+fmtMonthDay(prev.start)+' ~ '+fmtMonthDay(prev.end)+'）</h2>';
+  db.courses.forEach(c=>{
+    const ls=db.lessons.filter(l=>l.courseId===c.id);
+    const doneWin=ls.filter(l=>l.done && l.doneAt && dstr(l.doneAt)>=prev.start && dstr(l.doneAt)<=prev.end).length;
+    const remain=ls.filter(l=>!l.done).length;
+    html+='<div class="cs-row"><span class="cs-name">'+esc(c.name)+'</span><span class="cs-num">已补 <b>'+doneWin+'</b> 节 · 还剩 <b>'+remain+'</b> 节</span></div>';
+  });
+  html+='</div>';
+  return html;
+}
+function renderMonth(){
+  const p=planPeriod();
+  renderCalendar(p.start, 30, 'view-month', '🗓 30 天排期（'+fmtMonthDay(p.start)+' ~ '+fmtMonthDay(p.end)+'）');
+  const el=document.getElementById('view-month');
+  el.insertAdjacentHTML('beforeend', checkinGridHtml(p));
+  const prev=prevPeriod(p);
+  if(prev) el.insertAdjacentHTML('beforeend', courseSummaryHtml(prev));
+}
 
 function renderSchedule(){
   const sy=window.scrollY;
@@ -698,6 +773,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
 db.courses.forEach(c=>{
   if(/人体系统课/.test(c.name||'')){ c.makeupAll=true; }
 });
+if(!db.planBase) db.planBase='2026-12-25';
 updateCats();
 if(db.lessons.length) schedule();
 saveLocal();
