@@ -536,7 +536,9 @@ function lessonHtml(l){
 function renderToday(){
   const today=todayStr();
   const list=db.lessons.filter(l=>!l.done && l.scheduled===today);
+  const cur = (db.daySlots && db.daySlots[today]) ? db.daySlots[today] : slots();
   let html='<div class="card"><h2>📌 今日任务（'+fmtDate(today)+'）</h2>';
+  html+='<div class="dayslot-row">今日课量：<button class="mini" onclick="chgDaySlots(-1)">－</button> <b>'+cur+'</b> 节 <button class="mini" onclick="chgDaySlots(1)">＋</button> <span class="muted">只影响今天，明天恢复默认（'+slots()+' 节）</span></div>';
   if(!list.length) html+='<div class="empty">今天没有安排<br>可以休息，或去「课程与进度」手动挑一节补。</div>';
   else html+=list.map(lessonHtml).join('');
   html+='</div>';
