@@ -68,7 +68,8 @@ button.mini{padding:3px 9px; font-size:12px; border-radius:8px;}
 footer{position:fixed; bottom:0; left:0; right:0; background:rgba(253,241,244,.95); border-top:1px solid var(--line); padding:10px 18px;}
 footer .inner{max-width:980px; margin:0 auto; display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--sub);}
 /* 液态玻璃主题 */
-body.glass{background:linear-gradient(135deg,#fde7f1 0%,#f1e6ff 45%,#e3f1ff 100%);background-attachment:fixed;}
+body.glass{background:linear-gradient(135deg,#fde7f1 0%,#f1e6ff 45%,#e3f1ff 100%);}
+body.glass::before{content:'';position:fixed;inset:0;background-image:var(--wp,none);background-size:cover;background-position:center;background-repeat:no-repeat;z-index:-1;pointer-events:none;}
 body.glass .card,body.glass .stat,body.glass .course,body.glass header,body.glass footer{background:rgba(255,255,255,.42)!important;backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border:1px solid rgba(255,255,255,.65)!important;box-shadow:0 10px 30px rgba(190,130,180,.14);}
 body.glass button,body.glass .filter select,body.glass .filter input,body.glass .setrow input,body.glass .course .cover{background:rgba(255,255,255,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.7);}
 body.glass .cal-cell,body.glass .lesson,body.glass .lessonrow{background:rgba(255,255,255,.35)!important;}
@@ -757,14 +758,8 @@ function applyTheme(){
   const g = !!(db.settings && db.settings.theme === 'glass');
   document.body.classList.toggle('glass', g);
   const wp = db.settings && db.settings.wallpaper;
-  if(g && wp){
-    document.body.style.backgroundImage = 'url('+wp+')';
-    document.body.style.backgroundSize = 'cover';
-    document.body.style.backgroundPosition = 'center';
-    document.body.style.backgroundAttachment = 'fixed';
-  } else {
-    document.body.style.backgroundImage = '';
-  }
+  if(g && wp){ document.body.style.setProperty('--wp', 'url('+wp+')'); }
+  else { document.body.style.removeProperty('--wp'); }
 }
 function toggleTheme(){
   if(!db.settings) db.settings={dailySlots:1};
