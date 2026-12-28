@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -44,6 +44,7 @@ button.mini{padding:3px 9px; font-size:12px; border-radius:8px;}
 .tag.finished{background:#fde3d0; color:#c05a1a;}
 .tag.wish{background:#efeafc; color:#7458c8;}
 .tag.done{background:#ececec; color:#8a8278;}
+.tag.drop{background:#e9e3e3; color:#8a8278; text-decoration:line-through;}
 .tag.later{background:#fbe3ec; color:#b0557d;}
 .tag.adv{background:#fdeaea; color:#b34a4a;}
 .empty{color:var(--sub); text-align:center; padding:28px 0; font-size:13px;}
@@ -66,6 +67,12 @@ button.mini{padding:3px 9px; font-size:12px; border-radius:8px;}
 .muted{font-size:12px; color:var(--sub);}
 footer{position:fixed; bottom:0; left:0; right:0; background:rgba(253,241,244,.95); border-top:1px solid var(--line); padding:10px 18px;}
 footer .inner{max-width:980px; margin:0 auto; display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--sub);}
+/* 液态玻璃主题 */
+body.glass{background:linear-gradient(135deg,#fde7f1 0%,#f1e6ff 45%,#e3f1ff 100%);background-attachment:fixed;}
+body.glass .card,body.glass .stat,body.glass .course,body.glass header,body.glass footer{background:rgba(255,255,255,.42)!important;backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border:1px solid rgba(255,255,255,.65)!important;box-shadow:0 10px 30px rgba(190,130,180,.14);}
+body.glass button,body.glass .filter select,body.glass .filter input,body.glass .setrow input,body.glass .course .cover{background:rgba(255,255,255,.45);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.7);}
+body.glass .cal-cell,body.glass .lesson,body.glass .lessonrow{background:rgba(255,255,255,.35)!important;}
+body.glass .cal-item{background:rgba(255,255,255,.55)!important;}
 .hidden{display:none !important;}
 .weekblock{margin-top:10px; border-left:3px solid var(--accent2); padding-left:10px;}
 .weekhead{font-size:13px; font-weight:700; color:#b0557d; margin-bottom:4px;}
@@ -105,6 +112,7 @@ footer .inner{max-width:980px; margin:0 auto; display:flex; gap:10px; align-item
     </div>
     <div class="actions">
       <label class="primary" style="display:inline-block;padding:7px 13px;border-radius:10px;cursor:pointer;background:var(--accent);color:#fff;">导入 .ics<input type="file" id="fileInput" accept=".ics,text/calendar" multiple class="hidden"></label>
+      <button id="btnTheme" onclick="toggleTheme()" title="切换液态玻璃主题">🫧 液态玻璃</button>
       <button id="btnExport" title="把全部数据（课程/封面/勾选/排期）备份成文件">导出数据</button>
       <label style="display:inline-block;padding:7px 13px;border-radius:10px;cursor:pointer;background:#fff;color:#4a4044;border:1px solid #f3dde4;">导入数据<input type="file" id="dataInput" accept=".json" class="hidden"></label>
       <button id="btnResched" title="把所有未上完的课重新排入未来30天">一键整体重排</button>
@@ -339,7 +347,7 @@ function schedule(){
   const today=todayStr(), period=planPeriod(), horizon=period.end, cap=slots();
   const daySlots = db.daySlots || {};
   const capFor = d => (daySlots[d] && daySlots[d] >= 1) ? daySlots[d] : cap;
-  const undone = db.lessons.filter(l=>!l.done);
+  const undone = db.lessons.filter(l=>!l.done && !l.drop);
   undone.forEach(l=>l.scheduled=null);
   const dayCount={};
   /* 正常课：固定原日期，课表原定几节就排几节 */
@@ -398,12 +406,19 @@ function importFiles(fileList){
 function toggleDone(id){
   const l=db.lessons.find(x=>x.id===id); if(!l) return;
   l.done=!l.done; l.doneAt=l.done?Date.now():null;
-  if(l.done) l.scheduled=null;
+  if(l.done){ l.scheduled=null; l.drop=false; } else { l.checkinAt=null; }
+  save(); schedule(); renderAll();
+}
+function toggleDrop(id){
+  const l=db.lessons.find(x=>x.id===id); if(!l) return;
+  l.drop=!l.drop;
+  if(l.drop){ l.done=false; l.doneAt=null; l.checkinAt=null; l.scheduled=null; }
   save(); schedule(); renderAll();
 }
 function checkIn(id){
   const l=db.lessons.find(x=>x.id===id); if(!l) return;
-  l.done=true; l.doneAt=Date.now(); l.scheduled=null;
+  const now=Date.now();
+  l.done=true; l.doneAt=now; l.checkinAt=now; l.scheduled=null;
   save(); renderAll();
 }
 function postpone(id){
@@ -511,14 +526,17 @@ function coverOf(l){ return (db.courses.find(c=>c.id===l.courseId)||{}).cover; }
 function renderStats(){
   const total=db.lessons.length;
   const done=db.lessons.filter(l=>l.done).length;
-  const makeup=db.lessons.filter(l=>!l.done && l.cat==='finished').length;
-  const wish=db.lessons.filter(l=>!l.done && l.cat==='wish').length;
-  const pct=total?Math.round(done/total*100):0;
+  const drop=db.lessons.filter(l=>l.drop).length;
+  const eff=total-drop;
+  const makeup=db.lessons.filter(l=>!l.done && !l.drop && l.cat==='finished').length;
+  const wish=db.lessons.filter(l=>!l.done && !l.drop && l.cat==='wish').length;
+  const pct=eff?Math.round(done/eff*100):0;
   document.getElementById('stats').innerHTML =
     '<div class="stat"><div class="num">'+total+'</div><div class="lbl">总课节</div></div>'+
     '<div class="stat"><div class="num" style="color:#6a994e">'+done+'</div><div class="lbl">已上完</div></div>'+
     '<div class="stat"><div class="num" style="color:#c05a1a">'+makeup+'</div><div class="lbl">要补</div></div>'+
     '<div class="stat"><div class="num" style="color:#7458c8">'+wish+'</div><div class="lbl">未上课</div></div>'+
+    '<div class="stat"><div class="num" style="color:#8a8278">'+drop+'</div><div class="lbl">不上了</div></div>'+
     '<div class="stat"><div class="num">'+pct+'%</div><div class="lbl">总完成率</div><div class="bar"><i style="width:'+pct+'%"></i></div></div>';
 }
 function lessonHtml(l){
@@ -587,7 +605,12 @@ function renderWeek(){ renderCalendar(mondayOf(todayStr()), 7, 'view-week', '�
 function checkinGridHtml(p){
   const today=todayStr();
   const doneDays={};
-  db.lessons.forEach(l=>{ if(l.done && l.doneAt){ const d=dstr(l.doneAt); doneDays[d]=(doneDays[d]||0)+1; } });
+  db.lessons.forEach(l=>{
+    if(!l.done) return;
+    let t=l.checkinAt;
+    if(!t && l.doneAt && dstr(l.doneAt) < today) t=l.doneAt;
+    if(t){ const d=dstr(t); doneDays[d]=(doneDays[d]||0)+1; }
+  });
   let cells='', count=0, total=0;
   for(let i=0;i<30;i++){
     const d=addDays(p.start,i);
@@ -655,7 +678,7 @@ function renderSchedule(){
       const weekEnd=addDays(weekStart,6);
       html+='<div class="weekblock"><div class="weekhead">第 '+(wIdx+1)+' 周 · '+fmtMonthDay(weekStart)+' ~ '+fmtMonthDay(weekEnd)+'</div>';
       items.forEach(l=>{
-        const st=l.done?'<span class="tag done">已上完</span>':tag(l.cat);
+        const st=l.drop?'<span class="tag drop">不上了</span>':(l.done?'<span class="tag done">已上完</span>':tag(l.cat));
         html+='<div class="lessonrow"><span class="t">'+fmtDate(dstr(l.dtStart))+'</span><span class="nm">'+esc(l.name)+'</span>'+st+'</div>';
       });
       html+='</div>';
@@ -672,7 +695,7 @@ function toggleFoldSch(courseId){ foldsSch[courseId]=!foldsSch[courseId]; render
   const prevSel=document.getElementById('fCat');
   const fCat=prevSel?prevSel.value:'';
   let html='<div class="card"><h2>📚 课程与进度</h2>';
-  html+='<div class="filter"><select id="fCat" onchange="renderCourses()"><option value="">全部状态</option><option>未上完</option><option>已上完</option><option>待排</option></select>'+
+  html+='<div class="filter"><select id="fCat" onchange="renderCourses()"><option value="">全部状态</option><option>未上完</option><option>已上完</option><option>待排</option><option>不上了</option></select>'+
         '<span class="muted">导入后：先传封面 → 勾选已上完的课（勾掉的不进排课）</span></div>';
   if(!db.courses.length){
     html+='<div class="empty">还没有课程。点右上角「导入 .ics」开始。</div>';
@@ -699,16 +722,18 @@ function toggleFoldSch(courseId){ foldsSch[courseId]=!foldsSch[courseId]; render
         '<button class="mini danger" onclick="removeCourse(\''+c.id+'\')">删除本课程</button></div>'+
         '<div class="lessonlist" id="ll-'+c.id+'">'+
         ls.slice().sort((a,b)=>(a.dtStart||0)-(b.dtStart||0)).map(l=>{
-          if(fCat==='未上完' && l.done) return '';
+          if(fCat==='未上完' && (l.done || l.drop)) return '';
           if(fCat==='已上完' && !l.done) return '';
-          if(fCat==='待排' && (l.done || l.scheduled)) return '';
-          const st = l.done ? '<span class="tag done">已上完</span>' : (l.scheduled? tag(l.cat) : '<span class="tag later">待排</span>');
+          if(fCat==='待排' && (l.done || l.drop || l.scheduled)) return '';
+          if(fCat==='不上了' && !l.drop) return '';
+          const st = l.drop ? '<span class="tag drop">不上了</span>' : (l.done ? '<span class="tag done">已上完</span>' : (l.scheduled? tag(l.cat) : '<span class="tag later">待排</span>'));
           const advTag = isAdv(l) ? '<span class="tag adv">进阶</span>' : '';
           return '<div class="lessonrow">'+
             '<input type="checkbox" '+(l.done?'checked':'')+' onchange="toggleDone(\''+l.id+'\')">'+
             '<span class="nm">'+esc(l.name)+'</span>'+
             '<span class="t">'+(l.dtStart?fmtDate(dstr(l.dtStart)):'')+'</span>'+
             advTag+st+
+            '<button class="mini" onclick="toggleDrop(\''+l.id+'\')">'+(l.drop?'恢复':'不上了')+'</button>'+
             '</div>';
         }).join('')+
         '</div></div>'+
@@ -723,7 +748,7 @@ function toggleFoldSch(courseId){ foldsSch[courseId]=!foldsSch[courseId]; render
   window.scrollTo(0, sy);
 }
 function markAll(courseId, done){
-  db.lessons.forEach(l=>{ if(l.courseId===courseId){ l.done=done; l.doneAt=done?Date.now():null; if(done) l.scheduled=null; } });
+  db.lessons.forEach(l=>{ if(l.courseId===courseId){ l.done=done; l.doneAt=done?Date.now():null; if(done){ l.scheduled=null; } else { l.checkinAt=null; } } });
   save(); schedule(); renderAll();
 }
 function toggleFold(courseId){ folds[courseId]=!folds[courseId]; renderCourses(); }
@@ -733,8 +758,20 @@ function switchTab(tab){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===tab));
   ['today','week','month','courses','schedule'].forEach(v=>document.getElementById('view-'+v).classList.toggle('hidden', v!==tab));
 }
+function applyTheme(){
+  const g = !!(db.settings && db.settings.theme === 'glass');
+  document.body.classList.toggle('glass', g);
+  const b=document.getElementById('btnTheme');
+  if(b) b.textContent = g ? '🫧 液态玻璃：开' : '🫧 液态玻璃';
+}
+function toggleTheme(){
+  if(!db.settings) db.settings={dailySlots:1};
+  db.settings.theme = (db.settings.theme === 'glass') ? 'default' : 'glass';
+  applyTheme(); save(); renderAll();
+}
 function renderAll(){
   const sy=window.scrollY;
+  applyTheme();
   renderStats(); renderToday(); renderWeek(); renderMonth(); renderCourses(); renderSchedule();
   const pc=pendingCount();
   document.getElementById('footHint').textContent = db.lessons.length? ('待排区剩余 '+pc+' 节（30天外，随滚动继续排）') : '';
